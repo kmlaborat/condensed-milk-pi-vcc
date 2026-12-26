@@ -10,10 +10,10 @@ The npm package is `condensed-milk-pi-vcc`. Pi Roam manifest names need a dot, s
 
 ## Upstream relationship
 
-Pi-vcc's compaction algorithm is tracked from upstream; condensed-milk-pi's request compression remains a native Pi Roam implementation.
+Pi-vcc's compaction algorithm is tracked from upstream; condensed-milk-pi's request compression remains a native Pi Roam implementation. Both upstream projects are acknowledged in `THIRD_PARTY_NOTICES.md` and their MIT license texts are retained in `licenses/`.
 
-- **pi-vcc**: `vendor/pi-vcc/` is a git subtree of `kmlaborat/pi-vcc`, branch `pi-roam-port`. The port branch exposes the compaction core as a headless ES module, with Pi Roam inbound messages normalized by `summarize.ts`. Pi Roam/Durable still selects the compaction cut, so pi-vcc's own cut choice is not reproduced.
-- **condensed-milk-pi**: its Pi runtime orchestration (commands, footer status, Pi session files) is deliberately absent. Request-time output compression and raw-history recall are implemented for Pi Roam's Durable hooks.
+- **pi-vcc** ([sting8k/pi-vcc](https://github.com/sting8k/pi-vcc)): `vendor/pi-vcc/` is a git subtree of `kmlaborat/pi-vcc`, branch `pi-roam-port`. The port branch exposes the compaction core as a headless ES module, with Pi Roam inbound messages normalized by `summarize.ts`. Pi Roam/Durable still selects the compaction cut, so pi-vcc's own cut choice is not reproduced.
+- **condensed-milk-pi** ([tomooshi/condensed-milk-pi](https://github.com/tomooshi/condensed-milk-pi)): this plugin's request-time compression is a native rewrite inspired by its tool-output filtering ideas; its Pi runtime orchestration (commands, footer status, Pi session files) is deliberately absent. Copyright and MIT terms are retained; `compress.ts` is not a copied source file.
 
 `THIRD_PARTY_NOTICES.md` records upstream copyrights.
 
