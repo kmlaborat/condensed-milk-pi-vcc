@@ -10,12 +10,18 @@ The npm package is `condensed-milk-pi-vcc`. Pi Roam manifest names need a dot, s
 
 ## Upstream relationship
 
-This is a native Pi Roam port, not a runtime bridge. It keeps the algorithms' observable ideas (structured headers, merged earlier summaries, ranked brief, output filtering, raw-history recall) in plain modules and does not depend on pi-coding-agent's extension runtime.
+Pi-vcc's compaction algorithm is tracked from upstream; condensed-milk-pi's request compression remains a native Pi Roam implementation.
 
-- pi-vcc's compaction cut is selected by Pi Roam/Durable, so this plugin cannot reproduce pi-vcc's exact boundaries. Its summary/ranking/filter changes are adapted here by hand when upstream improves them.
-- condensed-milk-pi's Pi runtime orchestration (commands, footer status, Pi session files) is deliberately absent; its filtering purpose is implemented for Pi Roam's Durable request hooks.
+- **pi-vcc**: `vendor/pi-vcc/` is a git subtree of `kmlaborat/pi-vcc`, branch `pi-roam-port`. The port branch exposes the compaction core as a headless ES module, with Pi Roam inbound messages normalized by `summarize.ts`. Pi Roam/Durable still selects the compaction cut, so pi-vcc's own cut choice is not reproduced.
+- **condensed-milk-pi**: its Pi runtime orchestration (commands, footer status, Pi session files) is deliberately absent. Request-time output compression and raw-history recall are implemented for Pi Roam's Durable hooks.
 
-Both upstream projects are MIT-licensed; their copyright notices and licenses remain with their repositories.
+`THIRD_PARTY_NOTICES.md` records upstream copyrights. Vendor updates are performed in the fork first, then pulled into this repository:
+
+```sh
+git subtree pull --prefix=vendor/pi-vcc \
+  https://github.com/kmlaborat/pi-vcc.git pi-roam-port \
+  --squash -m "Update vendored pi-vcc port"
+```
 
 ## Develop
 

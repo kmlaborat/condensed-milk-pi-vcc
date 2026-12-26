@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Changed
+
+- Compaction summaries and ranked briefs now run through the vendored pi-vcc headless port rather than a hand-adapted parallel implementation. Pi Roam/Durable still owns compaction cut selection.
+
 ## [0.1.0]
 
 ### Added
