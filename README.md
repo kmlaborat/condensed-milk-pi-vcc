@@ -15,13 +15,27 @@ Pi-vcc's compaction algorithm is tracked from upstream; condensed-milk-pi's requ
 - **pi-vcc**: `vendor/pi-vcc/` is a git subtree of `kmlaborat/pi-vcc`, branch `pi-roam-port`. The port branch exposes the compaction core as a headless ES module, with Pi Roam inbound messages normalized by `summarize.ts`. Pi Roam/Durable still selects the compaction cut, so pi-vcc's own cut choice is not reproduced.
 - **condensed-milk-pi**: its Pi runtime orchestration (commands, footer status, Pi session files) is deliberately absent. Request-time output compression and raw-history recall are implemented for Pi Roam's Durable hooks.
 
-`THIRD_PARTY_NOTICES.md` records upstream copyrights. Vendor updates are performed in the fork first, then pulled into this repository:
+`THIRD_PARTY_NOTICES.md` records upstream copyrights.
+
+### Updating pi-vcc
+
+Port upstream changes to the fork's `pi-roam-port` branch first, test it there, and push it. Then pull the branch into this repository's subtree.
 
 ```sh
+# Fork checkout: apply upstream changes on top of the Pi Roam port.
+git fetch upstream
+git switch pi-roam-port
+git merge upstream/master
+# Resolve port conflicts, run the core tests and typecheck, then publish the port.
+git push origin pi-roam-port
+
+# Integration checkout: vendor the updated port.
 git subtree pull --prefix=vendor/pi-vcc \
   https://github.com/kmlaborat/pi-vcc.git pi-roam-port \
   --squash -m "Update vendored pi-vcc port"
 ```
+
+The fork's upstream is `https://github.com/sting8k/pi-vcc.git`; `master` tracks it unchanged. Pi Roam port changes stay on `pi-roam-port`.
 
 ## Develop
 
