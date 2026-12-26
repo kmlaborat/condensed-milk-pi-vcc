@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "condensed-milk-pi.vcc",
+	"version": "0.1.0",
+	"title": "Condensed Milk + VCC",
+	"description": "Deterministic compaction, token compression and raw-history recall for Pi Roam's agents."
+}
