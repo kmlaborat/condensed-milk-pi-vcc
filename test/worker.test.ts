@@ -3,7 +3,7 @@
 // next provider request while the newest four stay whole.
 
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, cp, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -39,6 +39,7 @@ before(async () => {
 	]) {
 		await copyFile(join(REPO, file), join(ROOT, file));
 	}
+	await cp(join(REPO, "vendor"), join(ROOT, "vendor"), { recursive: true });
 });
 after(() => rm(ROOT, { recursive: true, force: true }));
 
@@ -95,6 +96,11 @@ function messageText(content: string | readonly { readonly type: string; readonl
 	return content.flatMap((part) => (part.type === "text" && part.text !== undefined ? [part.text] : [])).join("\n");
 }
 
+/** Collapse whitespace so line-wrapped recall notes compare as one phrase. */
+function collapsed(text: string): string {
+	return text.replace(/\s+/g, " ");
+}
+
 describe("worker hooks and recall", () => {
 	it("installs vcc_recall and compacts deterministically without a model summary", async () => {
 		assert.ok(h);
@@ -121,7 +127,7 @@ describe("worker hooks and recall", () => {
 		const summaryText = summary.role === "user" ? messageText(summary.content) : "";
 		assert.match(summaryText, /zebrafish migration plan/);
 		assert.match(summaryText, /vcc_recall/);
-		assert.equal(summaryText.split(RECALL_NOTE).length, 2);
+		assert.equal(collapsed(summaryText).split(RECALL_NOTE).length, 2);
 
 		h.respond([
 			fauxAssistantMessage([fauxToolCall("vcc_recall", { query: "zebrafish" })], { stopReason: "toolUse" }),

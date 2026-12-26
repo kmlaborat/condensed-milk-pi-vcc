@@ -1,5 +1,5 @@
-// Deterministic summaries: headers keep files, commits, user asks and failure evidence; later compactions merge prior
-// facts; caps bound the brief; no model text is invented from empty input.
+// Adapter boundaries for vendored pi-vcc compaction: Pi Roam messages feed the upstream structural summary, tool calls
+// override user text, tool output stays out of the brief, previous summaries merge, and thinking is omitted.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -13,6 +13,11 @@ function user(text: string): Message {
 
 function result(id: string, toolName: string, text: string, isError = false): Message {
 	return { role: "toolResult", toolCallId: id, toolName, content: [{ type: "text", text }], isError, timestamp: 0 };
+}
+
+/** Summary text with line wrapping collapsed, so the vendored recall note can be matched as one phrase. */
+function collapsed(text: string): string {
+	return text.replace(/\s+/g, " ");
 }
 
 describe("deterministic summary", () => {
@@ -34,19 +39,20 @@ describe("deterministic summary", () => {
 		assert.match(text, /\[Files And Changes\]\n- Modified: src\/auth\.ts, src\/login\.ts\n- Read: src\/auth\.ts/);
 		assert.match(text, /\[Commits\]\n- abc1234: Fix login race/);
 		assert.match(text, /\[User Messages\]\n- Fix the login race\./);
-		assert.match(text, /\[tool\] write src\/login\.ts/);
-		assert.ok(text.endsWith(RECALL_NOTE));
-		assert.equal(text.split(RECALL_NOTE).length, 2);
+		assert.ok(text.includes('* write "src/login.ts"'));
+		assert.ok(collapsed(text).endsWith(RECALL_NOTE));
+		assert.equal(collapsed(text).split(RECALL_NOTE).length, 2);
 	});
 
-	it("keeps failure evidence from results, not routine output", () => {
+	it("keeps tool calls and omits routine or error tool output from the brief", () => {
 		const messages: Message[] = [
 			user("Make the test pass and explain the assertion."),
 			fauxAssistantMessage([fauxToolCall("bash", { command: "npm test" }, { id: "t1" })]),
 			result("t1", "bash", "ok 1\nAssertion failed: expected 2, received 3", true),
 		];
 		const text = summarize({ messages });
-		assert.match(text, /\[result error\] bash: .*Assertion failed: expected 2, received 3/);
+		assert.ok(text.includes('* bash "npm test"'));
+		assert.ok(!text.includes("Assertion failed"));
 	});
 
 	it("merges a prior summary with files, users and commits without losing its facts", () => {
@@ -76,7 +82,7 @@ describe("deterministic summary", () => {
 		assert.match(second, /- First task: repair the parser\.\n- Second task: rename the flag\./);
 		assert.ok(second.includes("First done."));
 		assert.ok(second.includes("Second done."));
-		assert.equal(second.split(RECALL_NOTE).length, 2);
+		assert.equal(collapsed(second).split(RECALL_NOTE).length, 2);
 	});
 
 	it("reads a wrapped summary when no previousSummary is supplied", () => {
@@ -93,27 +99,20 @@ describe("deterministic summary", () => {
 		assert.match(text, /Continuing migration\./);
 	});
 
-	it("ranks older edits into the brief and bounds its line count while keeping latest continuity", () => {
+	it("ranks an older edit into the brief and bounds the transcript by default selection", () => {
 		const messages: Message[] = [user("Begin event stream.")];
-		for (let n = 0; n < 70; n++) {
+		for (let n = 0; n < 96; n++) {
 			messages.push(fauxAssistantMessage([fauxText(`ordinary assistant line ${n}`)]));
 		}
-		// One older edit far above the cap must survive by ranking.
+		// One older edit far above the tail must survive by ranking.
 		messages.splice(8, 0, fauxAssistantMessage([fauxToolCall("edit", { path: "important.ts" }, { id: "e1" })]));
 		const text = summarize({ messages });
-		assert.ok(text.includes("edit important.ts"), "older edit ranked into the brief");
-		const brief = text.slice(text.indexOf("\n\n---\n\n"));
-		const lines = brief.split("\n");
-		assert.ok(lines.length <= 50 + 3, `${lines.length} brief lines`);
-		assert.ok(text.includes("ordinary assistant line 69"), "newest line kept");
-		assert.ok(
-			text.includes("ordinary assistant line 55") || text.includes("earlier lines omitted"),
-			"tail continuity",
-		);
-		assert.ok(!/ordinary assistant line 1\n/.test(brief), "old routine lines trimmed");
+		assert.ok(text.includes('edit "important.ts"'), "older edit ranked into the brief");
+		assert.ok(text.includes("ordinary assistant line 95"), "newest line kept");
+		assert.ok(!text.includes("ordinary assistant line 0"), "older routine lines trimmed");
 	});
 
-	it("ignores thinking, clips user noise, and returns nothing for empty input", () => {
+	it("ignores thinking, drops noise from user headers, and returns nothing for empty input", () => {
 		const messages: Message[] = [
 			user("<system>injected</system>"),
 			user("ok"),
@@ -121,7 +120,7 @@ describe("deterministic summary", () => {
 		];
 		const text = summarize({ messages });
 		assert.ok(!text.includes("secret thought"));
-		assert.ok(!text.includes("injected"));
+		assert.ok(!/\[User Messages\]/.test(text));
 		assert.match(text, /visible answer/);
 		assert.equal(summarize({ messages: [] }), "");
 	});
