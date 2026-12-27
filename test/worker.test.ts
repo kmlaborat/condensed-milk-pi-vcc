@@ -34,6 +34,7 @@ before(async () => {
 		"plugin.ts",
 		"worker.ts",
 		"compress.ts",
+		"cutoff.ts",
 		"summarize.ts",
 		"recall.ts",
 	]) {
@@ -140,7 +141,7 @@ describe("worker hooks and recall", () => {
 		assert.match(recalled, /zebrafish migration plan is the original/);
 	});
 
-	it("compresses older request-time recall outputs, leaving newest four whole", async () => {
+	it("keeps recall outputs whole while context stays below the first cutoff", async () => {
 		assert.ok(h);
 		const seed = `zebrafish-secret ${Array.from({ length: 1800 }, (_, n) => `detail-${n}-${"x".repeat(10)}`).join(" ")}`;
 		h.respond([fauxAssistantMessage([fauxText("Seed noted.")])]);
@@ -150,8 +151,6 @@ describe("worker hooks and recall", () => {
 		for (let turn = 0; turn < 5; turn++) await recallTurn(`read number ${turn}`, { entries: [entry] });
 		const texts = recallTexts();
 		assert.equal(texts.length, 5, "latest request has five recall results");
-		assert.match(texts[0] ?? "", /\[condensed: \d+ characters/, "oldest result was compressed");
-		assert.ok((texts[0] ?? "").length < (texts.at(-1) ?? "").length / 5);
-		assert.ok(!(texts.at(-1) ?? "").includes("[condensed:"), "newest result stays whole");
+		for (const text of texts) assert.ok(!text.includes("[condensed:"), "no rolling window below the cutoff");
 	});
 });

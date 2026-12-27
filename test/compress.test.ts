@@ -37,7 +37,7 @@ describe("compressMessages", () => {
 			'no changes added to commit (use "git add" and/or "git commit -a")',
 		].join("\n");
 		const messages: Message[] = [bash("c1", "git status"), result("c1", raw)];
-		const out = compressMessages(messages);
+		const out = compressMessages(messages, 0);
 		assert.equal(
 			textOf(out[1]),
 			[
@@ -50,7 +50,7 @@ describe("compressMessages", () => {
 		);
 	});
 
-	it("compresses an older long output around failure evidence and boundaries, keeping newest four whole", () => {
+	it("compresses an output before the cutoff and leaves everything after it whole", () => {
 		const noisy = Array.from({ length: 600 }, (_, index) =>
 			index === 450 ? "Assertion failed: expected 2, received 3" : `noise line ${index} ${"word ".repeat(12)}`,
 		).join("\n");
@@ -58,7 +58,7 @@ describe("compressMessages", () => {
 		for (let n = 0; n < 4; n++) {
 			messages.push(bash(`c${n}`, "echo ok"), result(`c${n}`, `short output ${n}`));
 		}
-		const out = compressMessages(messages);
+		const out = compressMessages(messages, 2);
 		const oldText = textOf(out[1]);
 		assert.match(oldText, /noise line 0/);
 		assert.match(oldText, /Assertion failed: expected 2, received 3/);
@@ -70,7 +70,7 @@ describe("compressMessages", () => {
 
 	it("is a no-op with no qualifying old result, including images", () => {
 		const small = [bash("c1", "echo hi"), result("c1", "hi")];
-		assert.equal(compressMessages(small), small);
+		assert.equal(compressMessages(small, 0), small);
 		const withImage: Message = {
 			role: "toolResult",
 			toolCallId: "image",
@@ -83,7 +83,7 @@ describe("compressMessages", () => {
 			timestamp: 0,
 		};
 		const messages = [bash("c1", "echo hi"), withImage];
-		assert.equal(compressMessages(messages), messages);
+		assert.equal(compressMessages(messages, 2), messages);
 	});
 
 	it("removes ANSI CSI codes and does not mutate stored messages", () => {
@@ -91,7 +91,7 @@ describe("compressMessages", () => {
 		const source = result("c1", raw);
 		const before = structuredClone(source);
 		const messages: Message[] = [bash("c1", "make"), source];
-		const out = compressMessages(messages);
+		const out = compressMessages(messages, 2);
 		assert.match(textOf(out[1]), /error: missing source/);
 		assert.ok(!textOf(out[1]).includes("\u001b"));
 		assert.deepEqual(source, before, "stored message is unchanged");
@@ -100,9 +100,19 @@ describe("compressMessages", () => {
 	it("keeps error lines from an older result and is deterministic", () => {
 		const body = `${Array.from({ length: 800 }, (_, index) => `padding ${index} ${"x".repeat(20)}`).join("\n")}\nfatal: not a git repository\n`;
 		const messages: Message[] = [bash("c1", "git make"), result("c1", body, true)];
-		const first = compressMessages(messages);
-		const second = compressMessages(messages);
+		const first = compressMessages(messages, 2);
+		const second = compressMessages(messages, 2);
 		assert.ok(textOf(first[1]).includes("fatal: not a git repository"));
 		assert.deepEqual(first, second);
+	});
+
+	it("keeps the prefix before a fixed cutoff byte-identical when the transcript grows", () => {
+		const base: Message[] = [bash("old", "node script.js"), result("old", "x".repeat(4000))];
+		for (let n = 0; n < 12; n++) base.push(bash(`c${n}`, "echo ok"), result(`c${n}`, `output ${n}`));
+		const grown = [...base, bash("new", "echo appended"), result("new", "appended output")];
+		const before = compressMessages(base, 4);
+		const after = compressMessages(grown, 4);
+		assert.deepEqual(after.slice(0, base.length), before, "old messages do not change on append");
+		assert.equal(textOf(after.at(-1)), "appended output");
 	});
 });

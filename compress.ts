@@ -1,12 +1,11 @@
-// Deterministic request-time tool output compression, in the spirit of condensed-milk-pi: recent outputs stay whole,
-// older ones keep their failure evidence and boundaries while their middle is dropped. Changes apply to one provider
-// request only; Durable's stored transcript keeps every original result.
+// Deterministic request-time tool output compression matching condensed-milk-pi's static cutoff: results before the
+// cutoff keep their failure evidence and boundaries while their middle is dropped, and everything at or after the
+// cutoff stays whole. Changes apply to one provider request only; Durable's stored transcript keeps every original.
+// Position coordinates count non-system messages from the request start, matching `deriveCutoffState`.
 
 import type { Message, ToolCall, ToolResultMessage } from "@earendil-works/pi-roam/v1/worker";
 
-/** Keep this many newest tool results verbatim. */
-const RECENT_RESULTS = 4;
-/** Older results smaller than this gain nothing from compression. */
+/** Results before the cutoff smaller than this gain nothing from compression. */
 const MIN_COMPRESS_CHARS = 700;
 /** Character budget for an older result after compression. */
 const OLD_RESULT_CHARS = 900;
@@ -21,23 +20,24 @@ const GIT_TRAILING_HINT_RE = /\s+\(use "git [^)]*\)\s*$/;
 type TextResult = ToolResultMessage & { readonly content: readonly [{ readonly type: "text"; readonly text: string }] };
 
 /**
- * The request messages as they go to the model, with old tool outputs compressed. Deterministic, and a no-op when no
- * result qualifies, so repeated requests of the same state send the same prompt.
+ * The request messages as they go to the model, with tool outputs before logical `cutoff` compressed. `cutoff` counts
+ * non-system messages from the request start, as `deriveCutoffState` returns it. Deterministic, and a no-op when no
+ * result qualifies, so repeated requests send the same prefix bytes.
  */
-export function compressMessages(messages: readonly Message[]): readonly Message[] {
+export function compressMessages(messages: readonly Message[], cutoff: number): readonly Message[] {
 	const calls = new Map<string, string>();
-	const results: number[] = [];
 	for (let index = 0; index < messages.length; index++) {
 		const message = messages[index];
 		if (message?.role === "assistant") {
 			for (const part of message.content)
 				if (part.type === "toolCall" && part.name === "bash") calls.set(part.id, commandText(part));
 		}
-		if (message?.role === "toolResult") results.push(index);
 	}
-	const recent = new Set(results.slice(-RECENT_RESULTS));
 	let changed = false;
-	const out = messages.map((message, index) => {
+	let position = 0;
+	const out = messages.map((message) => {
+		if (message?.role === "system") return message;
+		const logical = position++;
 		if (message?.role !== "toolResult") return message;
 		const narrow = textResult(message);
 		if (narrow === undefined) return message;
@@ -45,7 +45,7 @@ export function compressMessages(messages: readonly Message[]): readonly Message
 		const command = calls.get(narrow.toolCallId);
 		const cleaned = stripAnsi(raw);
 		const text = (command !== undefined ? filterBash(cleaned, command) : undefined) ?? cleaned;
-		if (recent.has(index)) {
+		if (logical >= cutoff) {
 			if (text === raw) return narrow;
 			changed = true;
 			return replaced(narrow, text);
@@ -88,7 +88,7 @@ function cut(text: string, original: number): string {
 }
 
 /**
- * Command-specific lossless cleanup for a result that stays recent: `git status` keeps its state and paths, dropping
+ * Command-specific lossless cleanup for a result at or after the cutoff: `git status` keeps its state and paths, dropping
  * only Git's interaction hints and ANSI/blank-line formatting. Undefined for commands without a specific filter.
  */
 function filterBash(text: string, command: string): string | undefined {

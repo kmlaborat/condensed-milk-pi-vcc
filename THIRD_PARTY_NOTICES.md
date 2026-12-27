@@ -13,7 +13,7 @@ This repository is based on and adapted from two MIT-licensed projects. The pi-v
 - Source: https://github.com/tomooshi/condensed-milk-pi
 - Copyright: Copyright (c) 2026 tomooshi
 - License: MIT. The full text is in `licenses/condensed-milk-pi.MIT.txt`.
-- Relationship: `compress.ts` is a native Pi Roam implementation inspired by condensed-milk-pi's output filtering ideas. It is not a copied source file; Pi runtime commands, session orchestration, and UI are not included.
+- Relationship: `compress.ts` and `cutoff.ts` are native Pi Roam implementations inspired by condensed-milk-pi's static-cutoff policy and output filtering ideas. They are not copied source files; Pi runtime commands, session orchestration, and UI are not included.
 
 The top-level `LICENSE` covers this repository's own code under MIT.
 
